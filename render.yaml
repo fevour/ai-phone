@@ -1,0 +1,24 @@
+# Render Blueprint. Render only reads render.yaml from the repository ROOT,
+# so this file lives here and the service code points at ./server.
+services:
+  - type: web
+    name: ai-phone-call
+    runtime: python
+    plan: free
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /health
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: AI_PHONE_PUBLIC_URL
+        sync: false
+      - key: AI_PHONE_RATE
+        value: 65%
+      - key: AI_PHONE_VOICE
+        value: Polly.Joanna
+      - key: PYTHON_VERSION
+        value: 3.12.6
