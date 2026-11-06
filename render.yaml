@@ -14,8 +14,6 @@ services:
         sync: false
       - key: TWILIO_AUTH_TOKEN
         sync: false
-      - key: AI_PHONE_PUBLIC_URL
-        sync: false
       - key: AI_PHONE_RATE
         value: 65%
       - key: AI_PHONE_VOICE

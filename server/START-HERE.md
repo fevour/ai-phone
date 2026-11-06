@@ -39,7 +39,9 @@ You need three free accounts: **OpenAI**, **Twilio**, **Render**.
 | :--- | :--- |
 | `OPENAI_API_KEY` | the `sk-...` key from step 1 |
 | `TWILIO_AUTH_TOKEN` | the token from step 2 |
-| `AI_PHONE_PUBLIC_URL` | your Render URL, e.g. `https://ai-phone-call.onrender.com` |
+
+   The server finds its own public URL, so nothing else is needed.
+   `AI_PHONE_PUBLIC_URL` exists only for custom domains; leave it unset.
 
 4. Wait for "Live". Open the URL in a browser. You must see:
 

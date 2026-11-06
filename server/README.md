@@ -39,11 +39,12 @@ A 5-minute conversation typically costs **less than $0.05**.
 2. Go to <https://render.com> → **New** → **Blueprint**.
 3. Pick the repository. Render reads `render.yaml` from the repository root and
    creates the service.
-4. When it asks for the three secret values, paste:
+4. When it asks for the two secret values, paste:
    - `OPENAI_API_KEY` — your restricted key (`sk-...`)
    - `TWILIO_AUTH_TOKEN` — from the Twilio Console home page
-   - `AI_PHONE_PUBLIC_URL` — the Render URL it just gave you, e.g.
-     `https://ai-phone-call.onrender.com` (no trailing slash)
+
+   That is all. The app derives its own public URL from the request, so
+   `AI_PHONE_PUBLIC_URL` is only needed if you attach a custom domain.
 5. Wait for the deploy, then open the URL. You should see
    `{"service":"ai-phone-call","status":"ok", ...}`.
 
