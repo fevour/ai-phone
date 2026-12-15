@@ -1,4 +1,4 @@
-"""AI PHONE - call assistant.
+"""TalkMe - call assistant.
 
 Dial your Twilio number from your iPhone, answer the call on your glasses, and
 just talk. Twilio transcribes the question, this server asks OpenAI for a short
@@ -21,6 +21,7 @@ import logging
 import os
 import re
 import sys
+import time
 from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
@@ -60,6 +61,14 @@ GOODBYE = {
 # Characters that break XML or read badly through text-to-speech.
 _JUNK = re.compile(r"[*_`#>\[\]]+")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_SPEECH_FIXES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\be\.g\.,?\s*", re.IGNORECASE), "for example "),
+    (re.compile(r"\bi\.e\.,?\s*", re.IGNORECASE), "that is "),
+    (re.compile(r"\betc\.", re.IGNORECASE), "and so on"),
+    (re.compile(r"\bvs\.?", re.IGNORECASE), "versus"),
+    (re.compile(r"(\d+(?:\.\d+)?)\s*%"), r"\1 percent"),
+    (re.compile(r"\s*&\s*"), " and "),
+]
 
 
 class AssistantError(RuntimeError):
@@ -91,19 +100,21 @@ class Config:
 
     openai_key: str = ""
     model: str = "gpt-4o-mini"
-    voice: str = "Polly.Joanna"          # standard Polly voice: full SSML support
+    voice: str = "Polly.Joanna"  # standard Polly voice: full SSML support
     language: str = "en-US"
-    rate: str = "65%"                    # 100% is normal; 50%-80% is slow
+    rate: str = "65%"  # 100% is normal; 50%-80% is slow
     max_words: int = 24
     max_tokens: int = 80
-    speech_timeout: str = "3"            # seconds of silence before sending
-    input_timeout: str = "10"            # seconds to wait for speech to start
-    speech_model: str = ""               # e.g. "phone_call" once tested
+    speech_timeout: str = "3"  # seconds of silence before sending
+    input_timeout: str = "10"  # seconds to wait for speech to start
+    speech_model: str = ""  # e.g. "phone_call" once tested
     max_turns: int = 30
-    auth_token: str = ""                 # TWILIO_AUTH_TOKEN for signature checks
-    public_base_url: str = ""            # e.g. https://ai-phone.onrender.com
+    auth_token: str = ""  # TWILIO_AUTH_TOKEN for signature checks
+    public_base_url: str = ""  # e.g. https://ai-phone.onrender.com
     allow_unsigned: bool = False
     greeting: str = "Ask your question now."
+    system_prompt: str = SYSTEM_PROMPT
+    history_turns: int = 3  # previous Q/A pairs kept per call
 
     @classmethod
     def from_env(cls) -> Config:
@@ -123,16 +134,66 @@ class Config:
             public_base_url=_env("AI_PHONE_PUBLIC_URL"),
             allow_unsigned=_env_bool("AI_PHONE_ALLOW_UNSIGNED"),
             greeting=_env("AI_PHONE_GREETING", "Ask your question now."),
+            system_prompt=_env("AI_PHONE_SYSTEM_PROMPT", SYSTEM_PROMPT),
+            history_turns=max(0, _env_int("AI_PHONE_HISTORY_TURNS", 3)),
         )
 
 
+class CallMemory:
+    """In-process rolling history of (question, answer) turns per Twilio call."""
+
+    def __init__(self, max_turns: int = 3, max_calls: int = 200, ttl_seconds: float = 3600.0):
+        self.max_turns = max(0, int(max_turns))
+        self.max_calls = max(1, int(max_calls))
+        self.ttl_seconds = float(ttl_seconds)
+        self._calls: dict[str, list[tuple[float, str, str]]] = {}
+
+    def _prune(self, now: float) -> None:
+        cutoff = now - self.ttl_seconds
+        for sid in list(self._calls):
+            kept = [entry for entry in self._calls[sid] if entry[0] >= cutoff]
+            if kept:
+                self._calls[sid] = kept
+            else:
+                del self._calls[sid]
+        while len(self._calls) > self.max_calls:
+            oldest = min(self._calls, key=lambda sid: self._calls[sid][-1][0])
+            del self._calls[oldest]
+
+    def messages(self, call_sid: str | None) -> list[dict[str, str]]:
+        if not call_sid or self.max_turns <= 0:
+            return []
+        self._prune(time.time())
+        result: list[dict[str, str]] = []
+        for _stamp, question, answer in self._calls.get(call_sid, []):
+            result.append({"role": "user", "content": question})
+            result.append({"role": "assistant", "content": answer})
+        return result
+
+    def add(self, call_sid: str | None, question: str, answer: str) -> None:
+        if not call_sid or self.max_turns <= 0:
+            return
+        now = time.time()
+        self._prune(now)
+        entries = self._calls.setdefault(call_sid, [])
+        entries.append((now, question, answer))
+        del entries[: max(0, len(entries) - self.max_turns)]
+
+    def clear(self, call_sid: str | None) -> None:
+        if call_sid:
+            self._calls.pop(call_sid, None)
+
+
 def clean_for_speech(text: str, max_words: int = 24) -> str:
-    """Strip markup, collapse whitespace, and cap the spoken length."""
+    """Strip markup, expand symbols/abbreviations, and cap the spoken length."""
     text = _CONTROL.sub(" ", text or "")
-    text = re.sub(r"(?m)^\s*[-*\u2022]\s*", "", text)   # bullet points
-    text = re.sub(r"(?m)^\s*\d+[.)]\s+", "", text)      # numbered lists
+    text = re.sub(r"(?m)^\s*[-*\u2022]\s*", "", text)  # bullet points
+    text = re.sub(r"(?m)^\s*\d+[.)]\s+", "", text)  # numbered lists
     text = _JUNK.sub("", text)
     text = re.sub(r"\s+", " ", text).strip(" -")
+    for pattern, replacement in _SPEECH_FIXES:
+        text = pattern.sub(replacement, text)
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
     words = text.split()
     if max_words > 0 and len(words) > max_words:
         text = " ".join(words[:max_words]).rstrip(",;:- ") + "."
@@ -145,16 +206,19 @@ def is_goodbye(speech: str) -> bool:
     return normalized in GOODBYE
 
 
-def ask_llm(question: str, cfg: Config) -> str:
-    """One chat completion, trimmed for speech."""
+def ask_llm(question: str, cfg: Config, history: list[dict[str, str]] | None = None) -> str:
+    """One chat completion, trimmed for speech. ``history`` is prior call context."""
     if not cfg.openai_key:
         raise AssistantError("OPENAI_API_KEY is not set")
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": cfg.system_prompt},
+    ]
+    if history:
+        messages.extend(history)
+    messages.append({"role": "user", "content": question})
     payload = {
         "model": cfg.model,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": question},
-        ],
+        "messages": messages,
         "temperature": 0.4,
         "max_tokens": cfg.max_tokens,
     }
@@ -237,6 +301,7 @@ def create_app(cfg: Config | None = None) -> Flask:
     from werkzeug.middleware.proxy_fix import ProxyFix
 
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    memory = CallMemory(max_turns=cfg.history_turns)
 
     if not cfg.auth_token and not cfg.allow_unsigned:
         log.warning(
@@ -278,13 +343,14 @@ def create_app(cfg: Config | None = None) -> Flask:
     def index():
         return jsonify(
             {
-                "service": "ai-phone-call",
+                "service": "talkme-call",
                 "status": "ok",
                 "voice": cfg.voice,
                 "language": cfg.language,
                 "rate": cfg.rate,
                 "model": cfg.model,
                 "signed_requests": bool(cfg.auth_token) and not cfg.allow_unsigned,
+                "history_turns": cfg.history_turns,
             }
         )
 
@@ -296,6 +362,8 @@ def create_app(cfg: Config | None = None) -> Flask:
     def voice():
         if request.method == "POST" and not authorized():
             return reject()
+        if request.method == "POST":
+            memory.clear(request.form.get("CallSid"))
         log.info("call started from %s", request.form.get("From", "unknown"))
         return twiml(gather(cfg, action_url(1), say(cfg.greeting, cfg)))
 
@@ -306,9 +374,11 @@ def create_app(cfg: Config | None = None) -> Flask:
 
         turn = turn_number()
         speech = (request.form.get("SpeechResult") or "").strip()
+        call_sid = request.form.get("CallSid")
         log.info("turn=%s confidence=%s speech=%r", turn, request.form.get("Confidence"), speech)
 
         if turn > cfg.max_turns:
+            memory.clear(call_sid)
             return twiml(say("This call is too long. Goodbye.", cfg), "<Hangup/>")
 
         if not speech:
@@ -316,10 +386,12 @@ def create_app(cfg: Config | None = None) -> Flask:
             return twiml(gather(cfg, action_url(turn), prompt))
 
         if is_goodbye(speech):
+            memory.clear(call_sid)
             return twiml(say("Goodbye.", cfg), "<Hangup/>")
 
+        history = memory.messages(call_sid)
         try:
-            reply = ask_llm(speech, cfg)
+            reply = ask_llm(speech, cfg, history or None)
         except AssistantError as exc:
             log.warning("assistant failed: %s", exc)
             prompt = say("Sorry, I could not reach the assistant. Please ask again.", cfg)
@@ -329,17 +401,18 @@ def create_app(cfg: Config | None = None) -> Flask:
             prompt = say("Sorry, something went wrong. Please ask again.", cfg)
             return twiml(gather(cfg, action_url(turn + 1), prompt))
 
+        memory.add(call_sid, speech, reply)
         return twiml(gather(cfg, action_url(turn + 1), say(reply, cfg)))
 
     @app.post("/status")
     def status():
         if not authorized():
             return reject()
-        log.info(
-            "call %s -> %s",
-            request.form.get("CallSid", "?"),
-            request.form.get("CallStatus", "?"),
-        )
+        call_sid = request.form.get("CallSid")
+        call_status = request.form.get("CallStatus", "?")
+        log.info("call %s -> %s", call_sid or "?", call_status)
+        if call_status in {"completed", "canceled", "failed", "busy", "no-answer"}:
+            memory.clear(call_sid)
         return Response("", status=204)
 
     return app

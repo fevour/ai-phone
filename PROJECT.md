@@ -1,9 +1,12 @@
 # Ultra-Slow Voice AI Assistant (Bluetooth Headset / Smart Glasses)
 
 **Workspace doc — living plan and execution log.**
-Status as of 2026-11-07: the desktop Phases 1-3 are implemented. The iPhone
-deployment (Shortcuts + Pythonista) is ready in [`ios/`](ios/); a native
-SwiftUI/TestFlight app still needs macOS.
+Status as of 2026-12-15 (v0.4): the app is now **TalkMe**. The web studio has a
+warm, open editorial redesign (paper/terracotta palette, no card boxes, custom
+SVG illustration and favicon) and chat runs against the user's local Ollama
+models automatically — no API keys required. Conversation memory, spoken-time
+word budgets, TTS caching, speech cleanup, and per-call Twilio memory from v0.2
+carry forward.
 
 ---
 
@@ -17,7 +20,7 @@ SwiftUI/TestFlight app still needs macOS.
                                                             │  <= 20 words
                                                             ▼
 [ Headset speaker ] ◄── sounddevice ◄── [ FFmpeg time-stretch ] ◄── [ gTTS ]
-                                          0.30x - 0.60x, pitch preserved
+                                          0.25x - 4.0x, pitch preserved (1x default)
 ```
 
 On iPhone the same pipeline uses native APIs instead of Python:
@@ -124,6 +127,11 @@ Differences from v0:
 | 2026-11-07 | Phase 4 | Done (iOS) | Desktop media-key hotkey and `--once`; iPhone port delivered as a Shortcuts recipe and a Pythonista script in `ios/`. Native `.ipa` needs macOS. |
 | 2026-11-07 | QA | Clean | `ruff check` 0 issues, 12 unit tests pass, `compileall` clean, Shortcuts JSON and Pythonista script syntax validated. |
 | 2026-11-07 | Call path | Built | `server/` Twilio + OpenAI + Polly SSML call assistant. 16 tests pass. Needs a Twilio number and a Render deploy by the user. |
+| 2026-12-15 | v0.2 Web studio | Built | `web/app.py` Flask JSON API + `web/static/` single-page UI (`python main.py --web`, port 7860): chat with auto-played slowed replies, browser mic upload + transcription, voice preview, live speed/mode/language controls, settings saved to `.env`, device picker, self-check modal. Tests inject fake brain/speaker/transcriber. |
+| 2026-12-15 | v0.2 Logic | Done | `ai_phone/memory.py` rolling conversation window (CLI, web, and per-CallSid on the call server); `AI_PHONE_MAX_SECONDS` spoken-time word budget; disk TTS cache with LRU eviction; link/emoji/symbol/abbreviation speech cleanup; fixed `whisper_api` backend for SpeechRecognition 3.17 (`recognize_openai`); browser media → 16 kHz WAV via FFmpeg; shared `diagnostics.py`; safe `.env` writer (`envfile.py`). |
+| 2026-12-15 | v0.3 Local AI | Done | `ai_phone/llm.py` is local-first: discovers Ollama models (`/api/tags`), auto-picks a fast chat model (`qwen3.5:4b` preferred), talks to native `/api/chat` with `think: false`, exposes provider/active model/models via `/api/status`. No API keys needed. |
+| 2026-12-15 | v0.3 TalkMe | Done | Renamed app/website to **TalkMe** (CLI, web, call server, docs, iOS script). New warm editorial frontend: open unboxed layout, paper/terracotta/sage palette, serif display type, custom sun-and-wave illustration + favicon, inline player, local-model picker and offline notice, model picker replaces API key setup. |
+| 2026-12-15 | v0.4 Voice UX | Done | Split the web UI into Chat, Voice, and Setup pages; enlarged reading/control text; made 1x the default and added explicit 0.25x/0.5x/1x/2x/3x/4x speed presets. FFmpeg atempo chains support acceleration up to 4x; browser API, CLI, settings, and TTS cache use the same speed range. |
 | YYYY-MM-DD | iPhone | Pending | Record the chosen Speak Text rate, glasses model, and whether dictation uses the glasses mic. |
 | YYYY-MM-DD | Phase 2 | Pending | Record chosen speed here, e.g. `0.40x tempo`. |
 

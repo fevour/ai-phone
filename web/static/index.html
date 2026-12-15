@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7efe2">
+  <meta name="description" content="TalkMe — a calm voice assistant powered by a model on your own machine.">
+  <title>TalkMe — slow words, clear thoughts</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#composer-input">Skip to message box</a>
+
+  <div class="ambient" aria-hidden="true">
+    <svg class="ambient-rings" viewBox="0 0 720 720">
+      <circle cx="360" cy="360" r="120"/>
+      <circle cx="360" cy="360" r="210"/>
+      <circle cx="360" cy="360" r="305"/>
+      <circle cx="360" cy="360" r="400"/>
+    </svg>
+    <span class="ambient-blob ambient-blob-a"></span>
+    <span class="ambient-blob ambient-blob-b"></span>
+  </div>
+
+  <div class="shell">
+    <header class="masthead">
+      <a class="brand" href="#chat" aria-label="TalkMe home" data-page-link="chat">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="42" height="42">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#f4a259"/><stop offset="0.55" stop-color="#e56f45"/><stop offset="1" stop-color="#c94a2c"/>
+              </linearGradient>
+            </defs>
+            <circle cx="20" cy="20" r="19" fill="url(#brandGrad)"/>
+            <g fill="none" stroke="#fff6e8" stroke-width="2.8" stroke-linecap="round">
+              <path d="M10.5 20h2"/><path d="M15.5 14.5v11"/><path d="M20.5 10.5v19"/><path d="M25.5 14.5v11"/><path d="M30 20h-1.5"/>
+            </g>
+          </svg>
+        </span>
+        <span class="brand-word">Talk<span>Me</span></span>
+      </a>
+      <p class="tagline">slow words, clear thoughts</p>
+      <div class="masthead-right">
+        <span id="llm-pill" class="statusline status-wait" title="Local model status">
+          <span class="status-dot" aria-hidden="true"></span><span id="llm-pill-text">Finding your local model…</span>
+        </span>
+      </div>
+    </header>
+
+    <nav class="main-nav" aria-label="Main navigation" role="tablist">
+      <button class="nav-tab active" id="tab-chat" type="button" role="tab" aria-selected="true" aria-controls="page-chat" data-page-target="chat">Chat</button>
+      <button class="nav-tab" id="tab-voice" type="button" role="tab" aria-selected="false" aria-controls="page-voice" data-page-target="voice">Voice</button>
+      <button class="nav-tab" id="tab-setup" type="button" role="tab" aria-selected="false" aria-controls="page-setup" data-page-target="setup">Setup</button>
+      <span class="nav-underline" aria-hidden="true"></span>
+    </nav>
+
+    <main class="pages">
+      <!-- ============================================================ CHAT -->
+      <section id="page-chat" class="page active" role="tabpanel" aria-labelledby="tab-chat" data-page="chat">
+        <div class="conversation-topline">
+          <p id="memory-hint" class="eyebrow eyebrow-soft">Follow-up questions remember the last few turns.</p>
+          <div class="topline-actions">
+            <label class="switch" for="autoplay-toggle" title="Play each answer automatically">
+              <input type="checkbox" id="autoplay-toggle" checked>
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span>Auto-play</span>
+            </label>
+            <button id="new-chat-btn" class="linkbtn" type="button">New conversation</button>
+          </div>
+        </div>
+
+        <div id="messages" class="thread" role="log" aria-live="polite" aria-label="Conversation history">
+          <div class="welcome" id="empty-state">
+            <div class="welcome-art" aria-hidden="true">
+              <svg viewBox="0 0 380 210" role="presentation">
+                <defs>
+                  <linearGradient id="warmSun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8b86a"/><stop offset="0.55" stop-color="#e87444"/><stop offset="1" stop-color="#c6492b"/></linearGradient>
+                  <linearGradient id="waveInk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f6f68"/><stop offset="0.55" stop-color="#3f5f57"/><stop offset="1" stop-color="#d95d39"/></linearGradient>
+                </defs>
+                <circle cx="190" cy="108" r="96" fill="#f9ddbd" opacity=".55"/><circle cx="190" cy="108" r="72" fill="url(#warmSun)"/>
+                <path d="M66 108a124 124 0 0 1 248 0" fill="none" stroke="#2c1f17" stroke-width="2.2" stroke-linecap="round" opacity=".35"/>
+                <path d="M44 108a146 146 0 0 1 292 0" fill="none" stroke="#2c1f17" stroke-width="1.8" stroke-linecap="round" opacity=".16" stroke-dasharray="2 10"/>
+                <g stroke="url(#waveInk)" stroke-width="5.5" stroke-linecap="round">
+                  <line x1="72" y1="170" x2="72" y2="180"/><line x1="88" y1="158" x2="88" y2="192"/><line x1="104" y1="164" x2="104" y2="186"/><line x1="120" y1="146" x2="120" y2="204"/><line x1="136" y1="156" x2="136" y2="194"/><line x1="152" y1="166" x2="152" y2="184"/><line x1="168" y1="150" x2="168" y2="200"/><line x1="184" y1="160" x2="184" y2="190"/><line x1="200" y1="140" x2="200" y2="210"/><line x1="216" y1="156" x2="216" y2="194"/><line x1="232" y1="166" x2="232" y2="184"/><line x1="248" y1="148" x2="248" y2="202"/><line x1="264" y1="162" x2="264" y2="188"/><line x1="280" y1="156" x2="280" y2="194"/><line x1="296" y1="168" x2="296" y2="182"/>
+                </g>
+                <g fill="#2c1f17" opacity=".45"><circle cx="60" cy="64" r="3.2"/><circle cx="322" cy="54" r="4"/><circle cx="336" cy="118" r="2.4"/><circle cx="44" cy="132" r="2.2"/></g>
+              </svg>
+            </div>
+            <p class="eyebrow">A calm voice for slow listening</p>
+            <h1 class="welcome-title">Take your time.<br><em>I’ll talk you through it.</em></h1>
+            <p class="welcome-copy">Type a question or press Talk. Your local model answers, and TalkMe speaks the reply at your chosen pace.</p>
+            <div class="suggestions" aria-label="Example questions">
+              <button type="button" class="suggestion" data-suggestion="What time is it?">What time is it? <span aria-hidden="true">↗</span></button>
+              <button type="button" class="suggestion" data-suggestion="How do I make a cup of tea?">How do I make tea? <span aria-hidden="true">↗</span></button>
+              <button type="button" class="suggestion" data-suggestion="Give me one gentle tip for a calm morning.">A calm morning tip <span aria-hidden="true">↗</span></button>
+            </div>
+          </div>
+        </div>
+
+        <form id="composer" class="composer" autocomplete="off">
+          <div class="composer-field">
+            <label class="sr-only" for="composer-input">Ask a question</label>
+            <textarea id="composer-input" rows="1" maxlength="2000" placeholder="Say something…" enterkeyhint="send"></textarea>
+          </div>
+          <div class="composer-actions">
+            <button id="record-btn" class="act-btn" type="button" aria-pressed="false" title="Click to start recording, click again to finish">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>
+              <span id="record-label">Talk</span>
+            </button>
+            <button id="send-btn" class="act-btn act-btn-solid" type="submit"><span>Ask</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+          </div>
+        </form>
+        <p class="composer-note">Enter sends · Shift+Enter adds a line · Voice is transcribed on this computer.</p>
+      </section>
+
+      <!-- ============================================================ VOICE -->
+      <section id="page-voice" class="page" role="tabpanel" aria-labelledby="tab-voice" data-page="voice" hidden>
+        <div class="page-intro">
+          <p class="eyebrow">Make it yours</p>
+          <h1 class="page-title">Set your speaking pace.</h1>
+          <p class="page-copy">Pick a speed. Every button changes the actual playback time.</p>
+        </div>
+
+        <section class="voice-section" aria-labelledby="speed-title">
+          <div class="speed-heading">
+            <div><p class="field-label">Speaking speed</p><p id="speed-mood" class="mood">natural pace</p></div>
+            <output id="speed-value" for="speed-slider" class="speed-readout">1×</output>
+          </div>
+          <div class="speed-grid" id="speed-presets" role="group" aria-label="Speech speed presets">
+            <button type="button" class="speed-option" data-speed="0.25"><span class="speed-option-value">0.25×</span><span class="speed-option-name">Very slow</span></button>
+            <button type="button" class="speed-option" data-speed="0.5"><span class="speed-option-value">0.5×</span><span class="speed-option-name">Slow</span></button>
+            <button type="button" class="speed-option active" data-speed="1"><span class="speed-option-value">1×</span><span class="speed-option-name">Natural</span></button>
+            <button type="button" class="speed-option" data-speed="2"><span class="speed-option-value">2×</span><span class="speed-option-name">Quick</span></button>
+            <button type="button" class="speed-option" data-speed="3"><span class="speed-option-value">3×</span><span class="speed-option-name">Fast</span></button>
+            <button type="button" class="speed-option" data-speed="4"><span class="speed-option-value">4×</span><span class="speed-option-name">Very fast</span></button>
+          </div>
+          <label class="slider-label" for="speed-slider"><span>Fine adjustment</span><span>0.25× — 4×</span></label>
+          <input type="range" id="speed-slider" class="range" min="0.25" max="4" step="0.05" value="1">
+        </section>
+
+        <div class="voice-controls">
+          <section class="voice-section" aria-labelledby="mode-label">
+            <p class="field-label" id="mode-label">Voice character</p>
+            <div class="choices" role="radiogroup" aria-labelledby="mode-label" id="mode-group">
+              <button type="button" role="radio" data-mode="tempo" aria-checked="true">Tempo<small>keeps pitch natural</small></button>
+              <button type="button" role="radio" data-mode="pitch" aria-checked="false">Pitch<small>deeper tone</small></button>
+              <button type="button" role="radio" data-mode="native" aria-checked="false">Native<small>Google slow voice</small></button>
+            </div>
+          </section>
+          <section class="voice-section voice-language" aria-label="Language and answer length">
+            <div class="field">
+              <label for="lang-select" class="field-label">Language</label>
+              <select id="lang-select" class="bare-select"></select>
+            </div>
+            <div class="field">
+              <label for="max-words-input" class="field-label">Answer word limit</label>
+              <input type="number" id="max-words-input" class="bare-input" min="3" max="80" step="1" value="20">
+            </div>
+            <p id="budget-chip" class="aside-note">up to 20 words at this pace</p>
+          </section>
+        </div>
+
+        <section class="voice-section preview-section" aria-labelledby="preview-title">
+          <div class="preview-head">
+            <div><p class="eyebrow">Try it</p><h2 id="preview-title" class="section-title">Hear the difference.</h2></div>
+            <button id="preview-btn" class="textbtn" type="button">Play sample <span aria-hidden="true">→</span></button>
+          </div>
+          <label class="sr-only" for="preview-text">Text to speak</label>
+          <textarea id="preview-text" rows="2" maxlength="1500" class="bare-textarea preview-text">The pharmacy closes at six. Take one tablet with water.</textarea>
+          <div id="preview-result" class="preview-result hidden"><div id="preview-player"></div><p class="hint" id="preview-meta"></p></div>
+          <a id="preview-download" class="linkbtn hidden" download="talkme-preview.wav">Save audio</a>
+        </section>
+      </section>
+
+      <!-- ============================================================ SETUP -->
+      <section id="page-setup" class="page" role="tabpanel" aria-labelledby="tab-setup" data-page="setup" hidden>
+        <div class="page-intro">
+          <p class="eyebrow">On your machine</p>
+          <h1 class="page-title">Your setup.</h1>
+          <p class="page-copy">TalkMe uses your local Ollama model. No LLM key or account needed.</p>
+        </div>
+
+        <section class="setup-section" aria-labelledby="model-title">
+          <div class="setup-header">
+            <div><p class="eyebrow">Local AI</p><h2 id="model-title" class="section-title">Choose a model.</h2></div>
+            <button id="check-btn" class="linkbtn" type="button">Run self-check</button>
+          </div>
+          <p id="model-info" class="model-line">Checking your local models…</p>
+          <div class="field model-field">
+            <label for="model-select" class="field-label">Installed Ollama model</label>
+            <select id="model-select" class="bare-select"></select>
+          </div>
+        </section>
+
+        <section class="setup-section" aria-labelledby="devices-title">
+          <div class="setup-header">
+            <div><p class="eyebrow">Hardware</p><h2 id="devices-title" class="section-title">Microphone &amp; speakers.</h2></div>
+            <button id="devices-btn" class="linkbtn" type="button">Find devices</button>
+          </div>
+          <p class="hint">Choose a default device for the desktop assistant. Leave it unselected to use your system default.</p>
+          <div id="devices-list" class="devices"><p class="hint">Choose “Find devices” to see available audio hardware.</p></div>
+        </section>
+
+        <details class="advanced-settings">
+          <summary class="textbtn">Advanced settings <span class="chev" aria-hidden="true">＋</span></summary>
+          <div class="advanced-body">
+            <div class="field">
+              <label for="stt-select" class="field-label">Speech recognition</label>
+              <select id="stt-select" class="bare-select"><option value="google">Google (online)</option><option value="whisper">Whisper (local)</option><option value="whisper_api">Whisper API</option></select>
+            </div>
+            <div class="field">
+              <label for="prompt-input" class="field-label">Assistant instructions</label>
+              <textarea id="prompt-input" rows="4" class="bare-textarea" maxlength="4000"></textarea>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label for="max-seconds-input" class="field-label">Answer time limit (seconds)</label><input type="number" id="max-seconds-input" class="bare-input" min="0" max="300" step="5"></div>
+              <div class="field"><label for="history-turns-input" class="field-label">Remember this many turns</label><input type="number" id="history-turns-input" class="bare-input" min="0" max="20" step="1"></div>
+            </div>
+            <label class="switch switch-plain" for="cache-toggle"><input type="checkbox" id="cache-toggle"><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span>Cache rendered speech on disk</span></label>
+          </div>
+        </details>
+
+        <div class="save-row"><button id="save-settings-btn" class="textbtn" type="button">Save settings to .env <span aria-hidden="true">→</span></button><span class="hint" id="save-hint" role="status"></span></div>
+      </section>
+    </main>
+
+    <footer class="footer"><span>TalkMe</span> runs on your machine · local model via Ollama · voice by gTTS + FFmpeg</footer>
+  </div>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+  <div id="selfcheck-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="selfcheck-title">
+    <div class="modal-card">
+      <div class="modal-head"><div><p class="eyebrow">Setup</p><h2 id="selfcheck-title" class="section-title">Self-check</h2></div><button id="selfcheck-close" class="linkbtn" type="button" aria-label="Close self-check">Close</button></div>
+      <div id="selfcheck-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

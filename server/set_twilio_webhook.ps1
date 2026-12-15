@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 Write-Host ""
-Write-Host "=== AI PHONE - set the Twilio webhook ===" -ForegroundColor Cyan
+Write-Host "=== TalkMe - set the Twilio webhook ===" -ForegroundColor Cyan
 Write-Host ""
 
 if (-not $AccountSid) {

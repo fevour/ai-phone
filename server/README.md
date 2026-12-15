@@ -1,4 +1,4 @@
-# AI PHONE — the call assistant
+# TalkMe — the call assistant
 
 > **New? Open [`START-HERE.md`](START-HERE.md) first.** It is a one-page
 > checklist of the six steps. This file has the details, costs, and tuning.
@@ -46,7 +46,7 @@ A 5-minute conversation typically costs **less than $0.05**.
    That is all. The app derives its own public URL from the request, so
    `AI_PHONE_PUBLIC_URL` is only needed if you attach a custom domain.
 5. Wait for the deploy, then open the URL. You should see
-   `{"service":"ai-phone-call","status":"ok", ...}`.
+   `{"service":"talkme-call","status":"ok", ...}`.
 
 ### Option B — any Linux host (Fly, Railway, a VPS)
 
@@ -121,6 +121,7 @@ Change these in the Render dashboard → **Environment**, then redeploy.
 | `AI_PHONE_SPEECH_TIMEOUT` | `3` | Silence (seconds) before your question is sent. Raise to `4` if it cuts you off. |
 | `AI_PHONE_INPUT_TIMEOUT` | `10` | How long it waits for you to start talking. |
 | `AI_PHONE_GREETING` | `Ask your question now.` | The first sentence you hear. |
+| `AI_PHONE_HISTORY_TURNS` | `3` | Previous question/answer pairs remembered per call (follow-ups work). Set `0` for stateless calls. |
 | `AI_PHONE_SPEECH_MODEL` | empty | Set to `phone_call` for better recognition on phone audio. Test before keeping it. |
 
 Keep `Polly.Joanna`-style names (standard voices). The cheap `man` / `woman` /

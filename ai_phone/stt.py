@@ -3,17 +3,25 @@
 Capture uses sounddevice rather than PyAudio: it ships PortAudio wheels, lets us
 select the Bluetooth headset by index, and avoids the PyAudio build problems on
 newer Python versions.
+
+Transcription supports live microphone captures (:meth:`Transcriber.transcribe`)
+and uploaded media files such as browser recordings (:meth:`Transcriber.transcribe_media`).
 """
 
 from __future__ import annotations
 
+import os
+import subprocess
+import tempfile
 import time
+import wave
 from collections import deque
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
-from .audio import AudioError, sounddevice
+from .audio import AudioError, ffmpeg_path, sounddevice
 
 
 @dataclass
@@ -167,6 +175,30 @@ class Listener:
         return self._threshold
 
 
+def convert_to_wav(source: Path, target: Path, sample_rate: int = 16000) -> Path:
+    """Convert any media file to 16-bit mono PCM WAV using ffmpeg."""
+    command = [
+        ffmpeg_path(),
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(source),
+        "-ar",
+        str(int(sample_rate)),
+        "-ac",
+        "1",
+        "-c:a",
+        "pcm_s16le",
+        str(target),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode != 0 or not target.exists() or target.stat().st_size <= 44:
+        raise AudioError(f"Could not decode audio file: {result.stderr.strip() or 'unknown error'}")
+    return target
+
+
 class Transcriber:
     """Thin wrapper over SpeechRecognition backends."""
 
@@ -181,6 +213,21 @@ class Transcriber:
         self.api_key = api_key
 
     def transcribe(self, result: ListenResult) -> str | None:
+        return self._recognize(result.audio.tobytes(), result.sample_rate)
+
+    def transcribe_media(self, path: Path | str) -> str | None:
+        """Transcribe a WAV/WebM/OGG/MP4 file recorded elsewhere (e.g. a browser)."""
+        source = Path(path)
+        if not source.exists():
+            raise AudioError(f"Audio file not found: {source}")
+        with tempfile.TemporaryDirectory(prefix="ai_phone_stt_") as tmp:
+            wav_path = convert_to_wav(source, Path(tmp) / "input.wav", 16000)
+            with wave.open(str(wav_path), "rb") as handle:
+                frames = handle.readframes(handle.getnframes())
+                rate = handle.getframerate() or 16000
+        return self._recognize(frames, rate)
+
+    def _recognize(self, pcm_bytes: bytes, sample_rate: int) -> str | None:
         try:
             import speech_recognition as sr
         except ImportError as exc:
@@ -189,7 +236,7 @@ class Transcriber:
             ) from exc
 
         recognizer = sr.Recognizer()
-        audio_data = sr.AudioData(result.audio.tobytes(), result.sample_rate, 2)
+        audio_data = sr.AudioData(pcm_bytes, int(sample_rate), 2)
 
         try:
             if self.backend == "whisper":
@@ -197,9 +244,7 @@ class Transcriber:
                     audio_data, language=self.language.split("-")[0]
                 )
             elif self.backend == "whisper_api":
-                text = recognizer.recognize_whisper_api(
-                    audio_data, api_key=self.api_key
-                )
+                text = self._recognize_whisper_api(recognizer, audio_data)
             else:
                 text = recognizer.recognize_google(audio_data, language=self.language)
         except sr.UnknownValueError:
@@ -214,3 +259,26 @@ class Transcriber:
 
         text = (text or "").strip()
         return text or None
+
+    def _recognize_whisper_api(self, recognizer, audio_data) -> str:
+        """Call the Whisper API across SpeechRecognition versions.
+
+        Older releases exposed ``recognize_whisper_api``; 3.17+ renamed it to
+        ``recognize_openai`` (the old name raised AttributeError silently).
+        """
+        if self.api_key:
+            os.environ.setdefault("OPENAI_API_KEY", self.api_key)
+        language = self.language.split("-")[0]
+        legacy = getattr(recognizer, "recognize_whisper_api", None)
+        if callable(legacy):
+            try:
+                return legacy(audio_data, api_key=self.api_key, language=language)
+            except TypeError:
+                return legacy(audio_data, api_key=self.api_key)
+        current = getattr(recognizer, "recognize_openai", None)
+        if callable(current):
+            return current(audio_data, model="whisper-1", language=language)
+        raise RuntimeError(
+            "This SpeechRecognition version has no Whisper API recognizer; "
+            "use AI_PHONE_STT_BACKEND=google or upgrade SpeechRecognition."
+        )

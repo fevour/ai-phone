@@ -1,5 +1,5 @@
 #!python3
-"""AI PHONE - ultra-slow assistant for iPhone + Bluetooth glasses.
+"""TalkMe - ultra-slow assistant for iPhone + Bluetooth glasses.
 
 Runs inside Pythonista 3 (App Store). Copy this file into Pythonista and tap Run.
 The script uses iOS speech recognition (glasses microphone) and Apple's
@@ -129,7 +129,7 @@ def main():
         print("No API key entered. Stopping.")
         return
 
-    print("AI PHONE ready. Tap Run again for another question.")
+    print("TalkMe ready. Tap Run again for another question.")
     print("Speak after 'Listening...'. Stop with Pythonista's stop button.\n")
 
     while True:
@@ -154,7 +154,7 @@ def main():
             speak("Sorry, I could not reach the assistant.")
             continue
 
-        print("AI :", answer, "\n")
+        print("TalkMe:", answer, "\n")
         speak(answer)
 
 

@@ -19,12 +19,12 @@ def _product(chain: str) -> float:
 
 class AtempoChainTests(unittest.TestCase):
     def test_chain_reaches_requested_factor(self):
-        for factor in (1.0, 0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2):
+        for factor in (0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 1.0, 2.0, 3.0, 4.0):
             with self.subTest(factor=factor):
                 self.assertAlmostEqual(_product(atempo_chain(factor)), factor, places=3)
 
     def test_every_stage_is_within_ffmpeg_range(self):
-        for factor in (0.2, 0.25, 0.3, 0.45):
+        for factor in (0.2, 0.25, 0.3, 0.45, 1.0, 2.0, 3.0, 4.0):
             for part in atempo_chain(factor).split(","):
                 value = float(part.split("=")[1])
                 self.assertGreaterEqual(value, 0.5)
@@ -33,6 +33,10 @@ class AtempoChainTests(unittest.TestCase):
     def test_non_positive_factor_is_rejected(self):
         with self.assertRaises(ValueError):
             atempo_chain(0)
+
+    def test_speeds_above_supported_range_are_rejected(self):
+        with self.assertRaises(ValueError):
+            atempo_chain(4.1)
 
 
 class CleanForSpeechTests(unittest.TestCase):
@@ -62,7 +66,8 @@ class CleanForSpeechTests(unittest.TestCase):
 class SettingsTests(unittest.TestCase):
     def test_speed_is_clamped(self):
         self.assertEqual(Settings(speed=0.01).speed, 0.2)
-        self.assertEqual(Settings(speed=5).speed, 1.0)
+        self.assertEqual(Settings(speed=5).speed, 4.0)
+        self.assertEqual(Settings().speed, 1.0)
 
     def test_unknown_mode_falls_back_to_tempo(self):
         self.assertEqual(Settings(tts_mode="warp").tts_mode, "tempo")

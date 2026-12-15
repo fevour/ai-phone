@@ -31,7 +31,7 @@ class VoiceTests(unittest.TestCase):
     def test_health_and_index(self):
         client, _ = make_client()
         self.assertEqual(client.get("/health").get_json(), {"ok": True})
-        self.assertEqual(client.get("/").get_json()["service"], "ai-phone-call")
+        self.assertEqual(client.get("/").get_json()["service"], "talkme-call")
 
 
 class AnswerTests(unittest.TestCase):
@@ -95,9 +95,7 @@ class SecurityTests(unittest.TestCase):
     def test_unsigned_request_is_rejected_when_token_is_set(self):
         client, _ = make_client(auth_token="secret")
         self.assertEqual(client.post("/voice").status_code, 403)
-        self.assertEqual(
-            client.post("/answer", data={"SpeechResult": "hi"}).status_code, 403
-        )
+        self.assertEqual(client.post("/answer", data={"SpeechResult": "hi"}).status_code, 403)
 
     def test_unsigned_request_allowed_for_local_testing(self):
         client, _ = make_client(auth_token="secret", allow_unsigned=True)
@@ -110,9 +108,7 @@ class SecurityTests(unittest.TestCase):
         url = "http://localhost/voice"
         params = {"CallSid": "CA123", "From": "+15551234567", "CallStatus": "ringing"}
         signature = RequestValidator("secret").compute_signature(url, params)
-        response = client.post(
-            "/voice", data=params, headers={"X-Twilio-Signature": signature}
-        )
+        response = client.post("/voice", data=params, headers={"X-Twilio-Signature": signature})
         self.assertEqual(response.status_code, 200)
         self.assertIn('input="speech"', response.get_data(as_text=True))
 
@@ -131,10 +127,66 @@ class TextTests(unittest.TestCase):
         result = server.clean_for_speech(long, 5)
         self.assertEqual(result, "w0 w1 w2 w3 w4.")
 
+    def test_clean_expands_symbols_and_abbreviations(self):
+        self.assertEqual(
+            server.clean_for_speech("Water is 50% & healthy, e.g. tea."),
+            "Water is 50 percent and healthy, for example tea.",
+        )
+
     def test_goodbye_detection(self):
         self.assertTrue(server.is_goodbye("That's all."))
         self.assertTrue(server.is_goodbye("Bye"))
         self.assertFalse(server.is_goodbye("What is the time?"))
+
+
+class HistoryTests(unittest.TestCase):
+    def test_follow_up_question_receives_call_history(self):
+        client, _ = make_client()
+        with patch.object(server, "ask_llm", side_effect=["It is four.", "It is warm."]) as llm:
+            client.post(
+                "/answer?n=1",
+                data={"CallSid": "CA100", "SpeechResult": "what time is it"},
+            )
+            client.post(
+                "/answer?n=2",
+                data={"CallSid": "CA100", "SpeechResult": "and tomorrow"},
+            )
+        self.assertEqual(llm.call_count, 2)
+        self.assertIsNone(llm.call_args_list[0].args[2])
+        history = llm.call_args_list[1].args[2]
+        self.assertEqual(
+            history,
+            [
+                {"role": "user", "content": "what time is it"},
+                {"role": "assistant", "content": "It is four."},
+            ],
+        )
+
+    def test_memory_is_per_call_and_resets_on_new_call(self):
+        client, _ = make_client()
+        with patch.object(server, "ask_llm", return_value="Fine.") as llm:
+            client.post("/answer?n=1", data={"CallSid": "CA1", "SpeechResult": "hello"})
+            client.post("/answer?n=1", data={"CallSid": "CA2", "SpeechResult": "hi"})
+            self.assertIsNone(llm.call_args_list[1].args[2])
+            client.post("/voice", data={"CallSid": "CA1"})
+            client.post("/answer?n=1", data={"CallSid": "CA1", "SpeechResult": "again"})
+            self.assertIsNone(llm.call_args_list[2].args[2])
+
+    def test_history_respects_max_turns(self):
+        client, _ = make_client(history_turns=1)
+        with patch.object(server, "ask_llm", side_effect=["A1.", "A2."]) as llm:
+            client.post("/answer?n=1", data={"CallSid": "CA9", "SpeechResult": "q1"})
+            client.post("/answer?n=2", data={"CallSid": "CA9", "SpeechResult": "q2"})
+        history = llm.call_args_list[1].args[2]
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0]["content"], "q1")
+
+    def test_requests_without_call_sid_stay_stateless(self):
+        client, _ = make_client()
+        with patch.object(server, "ask_llm", return_value="Fine.") as llm:
+            client.post("/answer?n=1", data={"SpeechResult": "hello"})
+            client.post("/answer?n=2", data={"SpeechResult": "again"})
+        self.assertIsNone(llm.call_args_list[1].args[2])
 
 
 if __name__ == "__main__":

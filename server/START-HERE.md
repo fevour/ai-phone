@@ -46,7 +46,7 @@ You need three free accounts: **OpenAI**, **Twilio**, **Render**.
 4. Wait for "Live". Open the URL in a browser. You must see:
 
    ```json
-   {"service":"ai-phone-call","status":"ok"}
+   {"service":"talkme-call","status":"ok"}
    ```
 
    If you see an error, stop here and send me the message.

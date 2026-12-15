@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ai-phone"
-version = "0.1.0"
-description = "Ultra-slow voice assistant for Bluetooth headsets and smart glasses"
+name = "talkme"
+version = "0.4.0"
+description = "TalkMe — calm, slow voice assistant for Bluetooth headsets and smart glasses"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
@@ -16,17 +16,19 @@ dependencies = [
     "gTTS>=2.5",
     "openai>=1.30",
     "python-dotenv>=1.0",
+    "flask>=3.0",
 ]
 
 [project.optional-dependencies]
 hotkey = ["keyboard>=0.13.5"]
 
 [project.scripts]
+talkme = "main:main"
 ai-phone = "main:main"
 
 [tool.setuptools]
 py-modules = ["main"]
-packages = ["ai_phone"]
+packages = ["ai_phone", "web"]
 
 [tool.ruff]
 target-version = "py39"

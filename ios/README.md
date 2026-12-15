@@ -1,4 +1,4 @@
-# Running AI PHONE on iPhone + Bluetooth glasses
+# Running TalkMe on iPhone + Bluetooth glasses
 
 The Python app in the repo root is for Windows/macOS/Linux. iOS cannot run it
 directly, so this folder contains the iPhone port.

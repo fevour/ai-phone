@@ -7,5 +7,8 @@ gTTS>=2.5
 openai>=1.30
 python-dotenv>=1.0
 
+# Web studio (python main.py --web)
+flask>=3.0
+
 # Optional: global media-key trigger (python main.py --hotkey)
 # keyboard>=0.13.5
